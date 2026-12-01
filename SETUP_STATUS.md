@@ -1,6 +1,6 @@
 # FemWise setup and handoff
 
-Prepared on 15 October 2026 in `E:\Team Aether\Chaos\femwise`.
+Prepared on 15 October 2026.
 
 ## Current APK: restored scanner and five-month demo history
 

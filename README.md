@@ -1,222 +1,115 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/parasmani-dev/Femwise/main/assets/brand/illustration.png" alt="FemWise" width="160" />
+<img src="assets/logo.jpg" alt="FemWise" width="120">
 
 # FemWise
 
-### Your intelligent PCOS companion for Android
+A PCOS wellness companion for Android with cycle tracking, ingredient label reviews, and guided self-care.
 
-**Track smarter. Eat better. Breathe easier.**
-
-[![Website](https://img.shields.io/badge/website-femwise--ai.vercel.app-e98aa6?style=for-the-badge&logo=vercel&logoColor=white)](https://femwise-ai.vercel.app)
-[![App code](https://img.shields.io/badge/app%20code-GitHub-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/ayushyadav0707/femwise)
-[![Platform](https://img.shields.io/badge/platform-Android%206.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-download)
-[![Built with Flutter](https://img.shields.io/badge/built%20with-Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white)](#-tech-stack)
-[![Team](https://img.shields.io/badge/made%20by-Ayush-3d2e52?style=for-the-badge)](#-team)
-
-[**🌐 Visit the website**](https://femwise-ai.vercel.app) · [**📲 Download the APK**](https://femwise-ai.vercel.app/#download) · [**💻 App source code**](https://github.com/suhavani23/femwise) · [**⚙️ How it works**](#️-how-it-works)
+[Website](https://femwise-website.vercel.app/) · [Download APK](https://femwise-website.vercel.app/#download) · [Source repository](https://github.com/ayushyadav0707/femwise) · [Render setup](RENDER_SCANNER_SETUP.md)
 
 </div>
 
----
+## Features
 
-## 💭 The problem
+| Feature | What you can do |
+| --- | --- |
+| Cycle tracking | Record flow, mood, symptoms, and notes. Browse past entries and see estimates based on your cycle profile. |
+| Ingredient scanner | Photograph a label, pick an image, or enter ingredients. Get category notes, a summary, and limitations. |
+| Guided self-care | Follow routines for stress, anxiety, or insomnia. Use on-device pose matching or continue with a timer. |
+| Guest and demo modes | Start without signing in. Sample history is stored separately from personal records. |
 
-Polycystic Ovary Syndrome affects roughly **1 in 10 women**. Managing it means a hundred small decisions every day:
+Cycle records stay on the phone in encrypted storage. The scanner reads images on the phone and sends ingredient text to the backend for review. MoveNet processes pose frames on-device.
 
-- 📅 *When is my next period?* Irregular cycles make ordinary trackers useless.
-- 🍽️ *Is this safe to eat?* Food labels are confusing and generic nutrition apps don't know what matters for PCOS.
-- 🧘‍♀️ *How do I calm down tonight?* Self-care advice is one-size-fits-all.
-
-Most women end up juggling three apps and still guessing.
-
-## ✨ The solution
-
-**FemWise** brings cycle tracking, AI food analysis and guided self-care into **one calm, personalised app**, so every decision gets easier.
-
-<div align="center">
-<table>
-  <tr>
-    <td align="center"><img src="https://raw.githubusercontent.com/parasmani-dev/Femwise/main/assets/screens/6.jpg" width="180" alt="Cycle calendar" /><br /><b>Cycle calendar</b></td>
-    <td align="center"><img src="https://raw.githubusercontent.com/parasmani-dev/Femwise/main/assets/screens/f2.jpg" width="180" alt="Ingredient verdict" /><br /><b>Food verdict</b></td>
-    <td align="center"><img src="https://raw.githubusercontent.com/parasmani-dev/Femwise/main/assets/screens/14.jpg" width="180" alt="Guided routines" /><br /><b>Guided routines</b></td>
-  </tr>
-</table>
-</div>
-
-## 🌟 What FemWise does
-
-| | Feature | What you get |
-|:-:|---|---|
-| 📅 | **Cycle tracking & prediction** | A visual calendar marks your current period, predicted next period, ovulation day and fertile window. Log flow, mood and symptoms daily and watch the outlook update. |
-| 🔍 | **Packaged-food scanner** | Photograph a label or enter ingredients. FemWise extracts the listed ingredients and shows a plain-language review with limitations. |
-| 🍛 | **Cooked-meal analysis** | Snap a home-cooked dish, type its name, and get an ingredient breakdown rated for PCOS suitability. |
-| 🧘‍♀️ | **Guided self-care** | Choose stress, anxiety or insomnia and follow yoga poses and breathing exercises built for that concern. |
-| 📷 | **Real-time pose matching** | Your camera compares your posture to the reference pose and tells you instantly when your form is right. Runs fully on your phone. |
-| 🔒 | **Private by design** | Argon2 password hashing, short-lived sessions, and no video or database credentials ever leave the device. |
-
-## ⚙️ How it works
+## How it works
 
 ```mermaid
 flowchart LR
-    subgraph Phone["📱 On your phone"]
-        App["FemWise app<br/>(Flutter)"]
-        MLKit["ML Kit<br/>label reading"]
-        MoveNet["MoveNet (TFLite)<br/>pose matching"]
-    end
+    App["Flutter app"]
+    Records[("Local cycle records")]
+    Camera["MoveNet pose matching"]
+    OCR["ML Kit text recognition"]
+    API["FastAPI on Render"]
+    Mongo[("MongoDB Atlas")]
+    Groq["Groq · extract ingredients"]
+    Gemini["Gemini · write review"]
 
-    subgraph Services["☁️ FemWise services (FastAPI)"]
-        Account["Account API"]
-        Label["Label analysis API"]
-        Meal["Meal analysis API"]
-    end
-
-    subgraph Data["🧠 Data & AI"]
-        Mongo[("MongoDB<br/>accounts & logs")]
-        Neo4j[("Neo4j<br/>ingredient graph")]
-        Chroma[("ChromaDB<br/>dish lookup")]
-        Groq["Groq<br/>ingredient extraction"]
-        Gemini["Gemini<br/>ingredient review"]
-    end
-
-    App --> MLKit
-    App --> MoveNet
-    App --> Account --> Mongo
-    App --> Label --> Groq --> Gemini
-    App --> Meal --> Chroma --> Neo4j
+    App --> Records
+    App --> Camera
+    App --> OCR --> API
+    API --> Mongo
+    API --> Groq --> Gemini
 ```
 
-<details>
-<summary><b>🔎 Packaged-food scanning, step by step</b></summary>
-<br />
+The backend uses MongoDB for anonymous scanner sessions and rate limits. Groq extracts the ingredient names and the backend checks that they appear on the label. Gemini receives the validated list to write the review. The app includes the scanner’s disclosure and limitations with each result.
 
-1. Photograph a label, select an image, or type the ingredients.
-2. For images, Google ML Kit reads the text on the phone.
-3. Groq extracts ingredient names. The backend checks that those names appear in the label in order.
-4. Gemini receives the extracted list and writes category notes, a summary, and limitations. The backend checks that the review covers the extracted list.
+## Android builds
 
-</details>
+The app supports Android 6.0 and newer. The site package includes separate APKs for **64-bit ARM** and **32-bit ARM** devices.
 
-<details>
-<summary><b>🧘‍♀️ Pose matching, step by step</b></summary>
-<br />
+To make a local test APK from the repository:
 
-1. The routine shows a reference pose and its instructions.
-2. A **MoveNet Lightning** model (TensorFlow Lite) estimates the user's body keypoints from the live camera feed.
-3. The app compares those keypoints to the reference and shows **Good posture** or guidance to adjust.
-4. Everything runs on the phone. No video is uploaded anywhere.
-
-</details>
-
-<details>
-<summary><b>🔐 Accounts and data</b></summary>
-<br />
-
-- Sign-up and sign-in go through the FastAPI **Account API**.
-- Passwords are hashed with **Argon2**; sessions use random bearer tokens that expire after 7 days and are revoked on logout.
-- Profiles and daily logs live in **MongoDB**. A day's log and the cycle status are saved in one atomic update.
-- The app never holds a database connection string.
-
-</details>
-
-## 📸 Screens
-
-<div align="center">
-<table>
-  <tr>
-    <td align="center"><img src="https://raw.githubusercontent.com/parasmani-dev/Femwise/main/assets/screens/4.jpg" width="150" alt="Onboarding" /><br />Onboarding</td>
-    <td align="center"><img src="https://raw.githubusercontent.com/parasmani-dev/Femwise/main/assets/screens/6.jpg" width="150" alt="Cycle calendar" /><br />Calendar</td>
-    <td align="center"><img src="https://raw.githubusercontent.com/parasmani-dev/Femwise/main/assets/screens/9.jpg" width="150" alt="Daily log" /><br />Daily log</td>
-    <td align="center"><img src="https://raw.githubusercontent.com/parasmani-dev/Femwise/main/assets/screens/12.jpg" width="150" alt="Log details" /><br />Log details</td>
-  </tr>
-  <tr>
-    <td align="center"><img src="https://raw.githubusercontent.com/parasmani-dev/Femwise/main/assets/screens/o1.jpg" width="150" alt="Cooked meal scan" /><br />Meal scan</td>
-    <td align="center"><img src="https://raw.githubusercontent.com/parasmani-dev/Femwise/main/assets/screens/f1.jpg" width="150" alt="Label scan" /><br />Label scan</td>
-    <td align="center"><img src="https://raw.githubusercontent.com/parasmani-dev/Femwise/main/assets/screens/f3.jpg" width="150" alt="Ingredient verdict" /><br />Verdict</td>
-    <td align="center"><img src="https://raw.githubusercontent.com/parasmani-dev/Femwise/main/assets/screens/13.jpg" width="150" alt="Self-care hub" /><br />Self-care</td>
-  </tr>
-</table>
-</div>
-
-## 📲 Download
-
-> **Free, direct APK. Android 6.0 or newer.**
-
-1. Open the download page: **[femwise-ai.vercel.app/#download](https://femwise-ai.vercel.app/#download)**
-2. Tap **Download APK** and open the file. If Android asks, allow installs from this source (normal for apps outside Google Play).
-3. Sign up, answer a few questions about your cycle, and you're in.
-
-## 🛠️ Tech stack
-
-<div align="center">
-
-![Flutter](https://img.shields.io/badge/Flutter-02569B?style=flat-square&logo=flutter&logoColor=white)
-![Dart](https://img.shields.io/badge/Dart-0175C2?style=flat-square&logo=dart&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
-![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=flat-square&logo=mongodb&logoColor=white)
-![Neo4j](https://img.shields.io/badge/Neo4j-4581C3?style=flat-square&logo=neo4j&logoColor=white)
-![ChromaDB](https://img.shields.io/badge/ChromaDB-FF6F3C?style=flat-square)
-![Google ML Kit](https://img.shields.io/badge/Google%20ML%20Kit-4285F4?style=flat-square&logo=google&logoColor=white)
-![TensorFlow Lite](https://img.shields.io/badge/TensorFlow%20Lite-FF6F00?style=flat-square&logo=tensorflow&logoColor=white)
-![Gemini](https://img.shields.io/badge/Gemini-8E75B2?style=flat-square&logo=googlegemini&logoColor=white)
-![Ollama](https://img.shields.io/badge/Ollama-000000?style=flat-square&logo=ollama&logoColor=white)
-![Vercel](https://img.shields.io/badge/Vercel-000000?style=flat-square&logo=vercel&logoColor=white)
-
-</div>
-
-| Layer | Technology | Role |
-|---|---|---|
-| App | Flutter, Dart | Cross-platform UI, calendar, logging, camera flows |
-| On-device ML | Google ML Kit, TensorFlow Lite (MoveNet) | Label text recognition, real-time pose estimation |
-| Backend | FastAPI (Python) | Account, label-analysis and meal-analysis services |
-| Storage | MongoDB | Accounts, profiles, daily logs |
-| Knowledge | Neo4j | Ingredient → effect → verdict → alternative graph |
-| Retrieval | ChromaDB | Dish name → typical ingredients |
-| Ingredient review | Groq and Gemini | Groq extracts label ingredients and Gemini writes the review |
-| Website | HTML, CSS, JavaScript on Vercel | Landing page and APK download |
-
-## 🧭 Project links
-
-| | Link |
-|---|---|
-| 🌐 Website | [femwise-ai.vercel.app](https://femwise-ai.vercel.app) |
-| 💻 App source (Flutter + FastAPI) | [github.com/suhavani23/femwise](https://github.com/suhavani23/femwise) |
-| 🖥️ Website source | [github.com/parasmani-dev/Femwise](https://github.com/parasmani-dev/Femwise) |
-
-<details>
-<summary><b>🚀 Run the app locally</b></summary>
-<br />
-
-**Backend (account API)**
-
-```bash
-cd backend
-python -m venv .venv
-.venv/Scripts/activate        # Windows  |  source .venv/bin/activate on macOS/Linux
-pip install -r requirements-accounts.txt
-cp .env.example .env          # set MONGODB_URI
-uvicorn account_api:app --env-file .env --host 0.0.0.0 --port 8002 --reload
-```
-
-**App**
-
-```bash
+```powershell
 flutter pub get
+flutter build apk --debug
+```
+
+For the compact website downloads, build signed releases for both ARM architectures. Set up your signing configuration from [android/key.properties.example](android/key.properties.example) first.
+
+```powershell
+flutter build apk --release --split-per-abi --target-platform=android-arm,android-arm64
+```
+
+## Landing page
+
+The [website source](website/index.html) includes app features, development screenshots, and Android installation instructions.
+
+<img src="website/assets/screens/4.jpg" alt="Cycle setup" width="150"> <img src="website/assets/screens/14.jpg" alt="Guided routines" width="150">
+
+To prepare the static site and attach both signed APKs, run the packaging script from the repository root.
+
+```powershell
+.\scripts\Prepare-Website.ps1
+```
+
+The script prints the versioned folder under `build/website/`. Serve that folder to preview the site with both APK links. Deploy the folder with Vercel's compressed upload mode.
+
+```powershell
+npx vercel --prod --archive=split-tgz --cwd build/website/femwise-1.0.7
+```
+
+Use the folder printed by the script if the version changes. If Vercel asks you to link a project, select the existing `femwise-website` project in your account. The static website needs no API keys or database credentials.
+
+## Backend and project links
+
+| Resource | Link |
+| --- | --- |
+| Vercel | [FemWise website](https://femwise-website.vercel.app/) · [APK downloads](https://femwise-website.vercel.app/#download) · [Website source](website/index.html) |
+| GitHub | [ayushyadav0707/femwise](https://github.com/ayushyadav0707/femwise) |
+| Render API | [Health check](https://femwise-oj0o.onrender.com/health) · [Scanner status](https://femwise-oj0o.onrender.com/food/status) · [API docs](https://femwise-oj0o.onrender.com/docs) |
+| Render deployment | [Setup instructions](RENDER_SCANNER_SETUP.md) · [Render Blueprint](render.yaml) |
+| Local backend variables | [Environment template](backend/.env.example) |
+
+For local backend development, start MongoDB and copy `backend/.env.example` to `backend/.env` if it doesn’t exist. Configure `MONGODB_URI`, `GROQ_API_KEY`, and `GEMINI_API_KEY` in the local file.
+
+```powershell
+Set-Location backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-accounts.txt
+.\.venv\Scripts\python.exe -m uvicorn account_api:app --env-file .env --host 0.0.0.0 --port 8002 --reload
+```
+
+From the repository root, you can point the Android emulator at that backend:
+
+```powershell
 flutter run --dart-define=ACCOUNT_API_URL=http://10.0.2.2:8002
 ```
 
-`10.0.2.2` reaches your computer from the Android emulator. On a real phone, use your PC's LAN IP. The packaged-food scanner requires `GROQ_API_KEY` and `GEMINI_API_KEY` on the backend. See [Render scanner setup](RENDER_SCANNER_SETUP.md).
+## Roadmap
 
-</details>
-
-## 🗺️ Roadmap
-
-- [ ] Smarter cycle predictions that learn from logged history
+- [ ] Cycle estimates that learn from logged history
 - [ ] Barcode lookup for packaged foods
-- [ ] More self-care programs and longer routines
+- [ ] More guided self-care routines
 - [ ] Google Play release
 
-
-**If FemWise resonates with you, a ⭐ on this repo means a lot.**
-
-</div>
+Maintained by Ayush.

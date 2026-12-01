@@ -4,7 +4,7 @@
 > the phone, with no login required. The instructions below describe the separate
 > MongoDB API, whose existing account data is preserved. See SETUP_STATUS.md.
 
-For the prepared Windows checkout at `E:\Team Aether\Chaos\femwise`, see
+For the prepared Windows development setup, see
 [SETUP_STATUS.md](SETUP_STATUS.md) first. Python dependencies, local MongoDB and
 Flutter are already available in ignored development folders. No Atlas account
 is required to use the local account service.

@@ -22,7 +22,8 @@ void main() {
     final refreshed = <bool>[];
     final client = MockClient((request) async {
       calls++;
-      expect(request.url.toString(), 'https://femwise.onrender.com/extract_ingredients');
+      expect(request.url.toString(),
+          'https://femwise-oj0o.onrender.com/extract_ingredients');
       expect(jsonDecode(request.body)['text'], 'Ingredients: oats');
       expect(request.headers['Authorization'], calls == 1 ? 'Bearer old' : 'Bearer fresh');
       return calls == 1 ? http.Response('{}', 401) : http.Response(jsonEncode(review), 200);

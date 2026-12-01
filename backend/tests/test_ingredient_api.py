@@ -35,7 +35,10 @@ def provider_transport(monkeypatch):
 
     def send(request):
         requests.append(request)
-        return next(responses)
+        reply = next(responses)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
 
     def install(*replies):
         nonlocal responses
@@ -138,6 +141,26 @@ def test_gemini_cannot_omit_or_add_ingredients(api_scanner, provider_transport, 
     result = scan(client, headers)
     assert result.status_code == 503
     assert result.headers["X-FemWise-AI-Stage"] == "gemini"
+
+
+@pytest.mark.parametrize("failure", [httpx.ReadTimeout("Timed out"), httpx.Response(503)])
+def test_gemini_retries_transient_failure_without_repeating_groq(api_scanner, provider_transport, failure):
+    client, headers, _ = api_scanner
+    requests = provider_transport(groq_result(["oats"]), failure, gemini_result())
+    assert scan(client, headers).status_code == 200
+    assert [request.url.host for request in requests] == [
+        "api.groq.com", "generativelanguage.googleapis.com", "generativelanguage.googleapis.com",
+    ]
+    assert requests[1].content == requests[2].content
+
+
+def test_gemini_stops_after_one_retry(api_scanner, provider_transport):
+    client, headers, _ = api_scanner
+    requests = provider_transport(groq_result(["oats"]), httpx.Response(503), httpx.Response(503))
+    result = scan(client, headers)
+    assert result.status_code == 503
+    assert result.headers["X-FemWise-AI-Stage"] == "gemini"
+    assert len(requests) == 3
 
 
 @pytest.mark.parametrize("stage, status, reason", [

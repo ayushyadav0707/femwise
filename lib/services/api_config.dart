@@ -3,7 +3,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 /// Addresses of the backend services, supplied when building/running Flutter.
 class ApiConfig {
   static const _defaultAccounts = String.fromEnvironment('ACCOUNT_API_URL',
-      defaultValue: 'https://femwise.onrender.com');
+      defaultValue: 'https://femwise-oj0o.onrender.com');
+  static const _retiredAccountsHost = 'femwise.onrender.com';
   static const _defaultPackagedFood =
       String.fromEnvironment('PACKAGED_FOOD_API_URL', defaultValue: '');
   static const _defaultCookedFood =
@@ -22,9 +23,13 @@ class ApiConfig {
     try {
       final saved = await _storage.read(key: 'custom_accounts_url');
       final uri = Uri.tryParse(saved ?? '');
-      // Earlier APKs saved laptop addresses. Cloud builds must migrate these.
-      _cachedAccountsUrl =
-          uri?.scheme == 'https' && uri!.host.isNotEmpty ? saved : null;
+      // Migrate saved laptop addresses and the retired hosted service.
+      _cachedAccountsUrl = uri != null &&
+              uri.scheme == 'https' &&
+              uri.host.isNotEmpty &&
+              uri.host != _retiredAccountsHost
+          ? saved
+          : null;
     } catch (_) {}
   }
 

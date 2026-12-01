@@ -2,7 +2,9 @@
 import json
 import logging
 import os
+import random
 import re
+import time
 from typing import Literal
 
 import httpx
@@ -130,21 +132,38 @@ def groq_extract(client: httpx.Client, key: str, text: str) -> list[str]:
 def gemini_review(client: httpx.Client, key: str, names: list[str]) -> ReviewDetails:
     model = os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
     entries = [{"index": index, "name": name} for index, name in enumerate(names)]
-    response = client.post(
-        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-        headers={"x-goog-api-key": key},
-        json={
-            "systemInstruction": {"parts": [{"text": REVIEW_PROMPT}]},
-            "contents": [{"role": "user", "parts": [{"text": json.dumps(entries, ensure_ascii=False)}]}],
-            "generationConfig": {
-                "responseMimeType": "application/json",
-                "responseJsonSchema": ReviewDetails.model_json_schema(),
-                "maxOutputTokens": 4096,
-            },
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    payload = {
+        "systemInstruction": {"parts": [{"text": REVIEW_PROMPT}]},
+        "contents": [{"role": "user", "parts": [{"text": json.dumps(entries, ensure_ascii=False)}]}],
+        "generationConfig": {
+            "responseMimeType": "application/json",
+            "responseJsonSchema": ReviewDetails.model_json_schema(),
+            "maxOutputTokens": 4096,
         },
-        timeout=40.0,
-    )
-    response.raise_for_status()
+    }
+
+    def request(timeout: float) -> httpx.Response:
+        response = client.post(url, headers={"x-goog-api-key": key}, json=payload,
+                               timeout=httpx.Timeout(timeout, connect=5.0))
+        response.raise_for_status()
+        return response
+
+    # Leave room for both provider stages within the app's 90-second timeout.
+    deadline = time.monotonic() + 50
+    try:
+        response = request(30.0)
+    except (httpx.TimeoutException, httpx.HTTPStatusError) as error:
+        if isinstance(error, httpx.HTTPStatusError) and error.response.status_code not in (502, 503, 504):
+            raise
+        delay = 1 + random.uniform(0, 0.25)
+        if deadline - time.monotonic() <= delay:
+            raise
+        time.sleep(delay)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise
+        response = request(remaining)
     candidate = response.json()["candidates"][0]
     if candidate.get("finishReason") != "STOP":
         raise ValueError("Incomplete review")

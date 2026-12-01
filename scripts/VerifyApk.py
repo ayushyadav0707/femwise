@@ -7,7 +7,7 @@ import zipfile
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('apk', type=Path)
-parser.add_argument('--api-url', default='https://femwise.onrender.com',
+parser.add_argument('--api-url', default='https://femwise-oj0o.onrender.com',
                     help='Backend URL expected in the compiled app')
 args = parser.parse_args()
 apk = args.apk

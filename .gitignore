@@ -1,0 +1,155 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/.cxx/
+/android/app/profile
+/android/app/release
+
+# Dart/Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.vscode/
+/build/
+/ios/.symlinks/
+/ios/.generated/
+/android/.gradle/
+/android/.idea/
+/android/local.properties
+/android/key.properties
+/android/keystores/
+/android/**/*.iml
+/web/
+/test_driver/
+/coverage/
+/doc/
+/analysis_options.yaml
+/lib/generated_plugin_registrant.dart
+/lib/**/*.g.dart
+/lib/**/*.freezed.dart
+/lib/**/*.gr.dart
+/lib/**/*.config.dart
+/lib/**/*.pb.dart
+/lib/**/*.pbenum.dart
+/lib/**/*.pbjson.dart
+/lib/**/*.pb_web.dart
+/lib/**/*.pb_web_grpc.dart
+/lib/**/*.info.dart
+/lib/**/*.messages.dart
+/lib/**/*.shims.dart
+/lib/**/*.wasm.dart
+/lib/**/*.ffi.dart
+/flutter_assets/
+
+# VS Code specific
+.vscode/
+
+# Android specific
+*.iml
+local.properties
+.idea/
+.gradle/
+build/
+app/build/
+
+# iOS specific
+.DS_Store
+.xcworkspace
+.xcodeproj
+build/
+DerivedData/
+.swiftpm/
+/ios/.generated/
+/ios/.symlinks/
+
+# Generated files
+*.g.dart
+*.freezed.dart
+*.gr.dart
+*.config.dart
+*.pb.dart
+*.pbenum.dart
+*.pbjson.dart
+*.pb_web.dart
+*.pb_web_grpc.dart
+*.info.dart
+*.messages.dart
+*.shims.dart
+*.wasm.dart
+*.ffi.dart
+
+# Other
+.tools/
+.local-data/
+backups/
+.history/
+.fvm/
+.env
+.env.*
+!.env.example
+.venv*/
+.pytest_cache/
+__pycache__/
+.envrc
+.idea
+*.log
+*.temp
+*.tmp
+*~
+.project
+.settings/
+target/
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Accidental empty files
+keytool
+isSameDay(fDay
+
+# Backend runtime uploads (not source code)
+backend/uploaded_food_images/
+
+# Metadata file
+.metadata

@@ -216,15 +216,6 @@ flutter run --dart-define=ACCOUNT_API_URL=http://10.0.2.2:8002
 - [ ] More self-care programs and longer routines
 - [ ] Google Play release
 
-## 👥 Team
-
-Built with care by **Team Aether**: designers and engineers who believe PCOS care should feel intelligent and kind.
-
----
-
-<div align="center">
-
-*FemWise is a wellness companion, not a medical device. Always consult a healthcare professional.*
 
 **If FemWise resonates with you, a ⭐ on this repo means a lot.**
 

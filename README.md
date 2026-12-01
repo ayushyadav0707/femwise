@@ -9,10 +9,10 @@
 **Track smarter. Eat better. Breathe easier.**
 
 [![Website](https://img.shields.io/badge/website-femwise--ai.vercel.app-e98aa6?style=for-the-badge&logo=vercel&logoColor=white)](https://femwise-ai.vercel.app)
-[![App code](https://img.shields.io/badge/app%20code-GitHub-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/suhavani23/femwise)
+[![App code](https://img.shields.io/badge/app%20code-GitHub-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/ayushyadav0707/femwise)
 [![Platform](https://img.shields.io/badge/platform-Android%206.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white)](#-download)
 [![Built with Flutter](https://img.shields.io/badge/built%20with-Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white)](#-tech-stack)
-[![Team](https://img.shields.io/badge/made%20by-Team%20Aether-3d2e52?style=for-the-badge)](#-team)
+[![Team](https://img.shields.io/badge/made%20by-Ayush-3d2e52?style=for-the-badge)](#-team)
 
 [**🌐 Visit the website**](https://femwise-ai.vercel.app) · [**📲 Download the APK**](https://femwise-ai.vercel.app/#download) · [**💻 App source code**](https://github.com/suhavani23/femwise) · [**⚙️ How it works**](#️-how-it-works)
 

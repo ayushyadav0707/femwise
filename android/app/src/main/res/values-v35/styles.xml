@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="IngredientCropTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <!-- Keep the crop toolbar below the status bar. -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+    </style>
+</resources>

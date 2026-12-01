@@ -46,16 +46,21 @@ class _PoseMatchCameraWidgetState extends State<PoseMatchCameraWidget> {
 
   Future<void> _initialize() async {
     try {
+      final cameras = await availableCameras();
+      if (!mounted) return;
+      if (cameras.isEmpty) {
+        setState(() => postureMessage = 'No camera available.');
+        return;
+      }
       await loadModel();
       if (!mounted || !_modelReady) return;
       await extractReferencePose();
       if (!mounted || referenceLandmarks == null) return;
-      await initCamera();
+      await _initializeCamera(cameras.first);
       if (!mounted || !_cameraReady) return;
     } catch (_) {
       if (mounted)
-        setState(() => postureMessage =
-            'Unable to start pose matching. Check camera permission and reopen this guide.');
+        setState(() => postureMessage = 'Unable to start pose matching.');
       return;
     }
 
@@ -127,40 +132,36 @@ class _PoseMatchCameraWidgetState extends State<PoseMatchCameraWidget> {
   void dispose() {
     periodicTimer?.cancel();
     _goodPostureTimer?.cancel(); // Cancel the new timer
-    if (_cameraReady) controller.dispose();
+    if (_cameraReady) unawaited(_disposeCamera());
     if (_modelReady) interpreter.close();
     super.dispose();
   }
 
-  Future<void> initCamera() async {
-    final cameras = await availableCameras();
-    if (!mounted) return;
-    if (cameras.isNotEmpty) {
-      controller = CameraController(cameras[0], ResolutionPreset.medium,
-          enableAudio: false, imageFormatGroup: ImageFormatGroup.yuv420);
+  Future<void> _initializeCamera(CameraDescription camera) async {
+    controller = CameraController(camera, ResolutionPreset.medium,
+        enableAudio: false, imageFormatGroup: ImageFormatGroup.yuv420);
+    try {
       await controller.initialize();
-      if (!mounted) {
-        await controller.dispose();
-        return;
-      }
-      _cameraReady = true;
-
-      if (controller.value.isInitialized) {
-        controller.startImageStream((CameraImage image) {
-          latestImage = image;
-        });
-      }
-    } else {
-      print("No cameras available on this device.");
-      if (mounted) {
-        setState(() {
-          postureMessage = "No camera available.";
-        });
-      }
-      return;
+      if (!mounted) return;
+      await controller.startImageStream((image) => latestImage = image);
+      if (!mounted) return;
+      setState(() => _cameraReady = true);
+    } finally {
+      if (!_cameraReady) await _disposeCamera();
     }
-    if (mounted) {
-      setState(() {});
+  }
+
+  Future<void> _disposeCamera() async {
+    try {
+      try {
+        if (controller.value.isStreamingImages) {
+          await controller.stopImageStream();
+        }
+      } finally {
+        await controller.dispose();
+      }
+    } catch (error) {
+      debugPrint('Could not release the pose camera: $error');
     }
   }
 

@@ -72,7 +72,6 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/
     - assets/fonts/
     - assets/models/movenet_lightning.tflite
     - assets/jsons/
@@ -89,10 +88,13 @@ flutter:
     - assets/pose_images_anxiety/hand.jpeg
     - assets/pose_images_anxiety/balasana.jpg
     - assets/breathing_gif/box-breathing-technique.gif
-    - assets/back.jpg
     - assets/front.png
-    - assets/bg.jpg
-    - assets/lists/
+    - assets/lists/stress_1.jpg
+    - assets/lists/stress_2.jpg
+    - assets/lists/anxiety_1.jpg
+    - assets/lists/anxiety_2.jpg
+    - assets/lists/insomnia_1.jpg
+    - assets/lists/insomnia_2.jpeg
     - assets/music.mp3
 
 

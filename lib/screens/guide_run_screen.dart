@@ -119,6 +119,8 @@ class _GuideRunScreenState extends State<GuideRunScreen> {
     });
   }
 
+  void _continueWithoutCamera() => setState(() => _manualMode = true);
+
   void _onStepCompleted() {
     if (!mounted || currentStepIndex >= steps.length) return;
     setState(() {
@@ -229,7 +231,7 @@ class _GuideRunScreenState extends State<GuideRunScreen> {
                     onPressed: _checkCameraPermission,
                     child: const Text('Retry camera permission')),
                 TextButton(
-                    onPressed: () => setState(() => _manualMode = true),
+                    onPressed: _continueWithoutCamera,
                     child: const Text('Continue without camera')),
               ],
             ),
@@ -253,6 +255,8 @@ class _GuideRunScreenState extends State<GuideRunScreen> {
     }
 
     final step = steps[currentStepIndex];
+    final isPose = step['type'] == 'pose';
+    final useCamera = isPose && !_manualMode;
 
     return Scaffold(
       // Removed AppBar here as the icon will be positioned directly in the Stack
@@ -278,23 +282,26 @@ class _GuideRunScreenState extends State<GuideRunScreen> {
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center),
                       const SizedBox(height: 8),
-                      if (step['type'] == 'pose' && !_manualMode)
+                      if (useCamera) ...[
                         Expanded(
                           child: PoseMatchCameraWidget(
                             key: ValueKey(currentStepIndex),
                             referenceImagePath: step['image'],
                             onPoseMatched: () {
-                              print("Pose matched in GuideRunScreen");
-                              _onStepCompleted();
+                              if (!_manualMode) _onStepCompleted();
                             },
                           ),
-                        )
-                      else // step['type'] == 'breathing'
+                        ),
+                        TextButton(
+                          onPressed: _continueWithoutCamera,
+                          child: const Text('Continue without camera'),
+                        ),
+                      ] else
                         Expanded(
                           child: BreathingStepWidget(
                             key: ValueKey(currentStepIndex),
                             step: step,
-                            onStepCompleted: step['type'] == 'pose'
+                            onStepCompleted: isPose
                                 ? _onStepCompleted
                                 : _onBreathingStepCompleted,
                           ),

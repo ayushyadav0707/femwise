@@ -1,134 +1,166 @@
 import json
-from types import SimpleNamespace
+
+import httpx
 import mongomock
 import pytest
 from fastapi.testclient import TestClient
-import openai
-import httpx
+
+import ingredient_api
 from account_api import app, database
-from ingredient_api import LabelReview, DISCLAIMER
+from ingredient_api import DISCLAIMER
 
 
 @pytest.fixture
 def api_scanner(monkeypatch):
     db = mongomock.MongoClient(tz_aware=True).scanner_test
     app.dependency_overrides[database] = lambda: db
-    monkeypatch.setenv('OPENAI_API_KEY', 'sk-test-not-real')
+    monkeypatch.setenv("GROQ_API_KEY", "groq-test-key")
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-test-key")
+    monkeypatch.delenv("GROQ_MODEL", raising=False)
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
     client = TestClient(app)
     try:
-        token = client.post('/auth/guest', json={'key': 'a' * 43}).json()['access_token']
-        yield client, {'Authorization': 'Bearer ' + token}, db
+        token = client.post("/auth/guest", json={"key": "a" * 43}).json()["access_token"]
+        yield client, {"Authorization": f"Bearer {token}"}, db
     finally:
         client.close()
         app.dependency_overrides.clear()
 
 
-def sample():
-    return {'ingredients': [{'name': 'Oats', 'category': 'whole_food', 'note': 'Listed grain ingredient.'}],
-            'summary': 'The label lists oats.', 'limitations': ['Amounts are unknown.']}
-
-
-def mock_sdk(monkeypatch, parsed):
-    class Fake:
-        def __init__(self, **kwargs): self.responses = self
-        def __enter__(self): return self
-        def __exit__(self, *args): pass
-        def parse(self, **kwargs): return SimpleNamespace(output_parsed=parsed)
-    monkeypatch.setattr(openai, 'OpenAI', Fake)
-
-
-def test_real_sdk_structured_output_request_and_guest_flow(api_scanner, monkeypatch):
-    client, headers, db = api_scanner
+@pytest.fixture
+def provider_transport(monkeypatch):
     requests = []
-    def transport(request):
-        requests.append(json.loads(request.content))
-        return httpx.Response(200, json={
-            'id': 'resp_test', 'object': 'response', 'created_at': 0,
-            'model': 'gpt-4o-mini', 'status': 'completed',
-            'output': [{'type': 'message', 'id': 'msg_test', 'status': 'completed',
-                        'role': 'assistant', 'content': [{'type': 'output_text',
-                        'text': json.dumps(sample()), 'annotations': []}]}],
-        })
-    sdk = openai.OpenAI
-    monkeypatch.setattr(openai, 'OpenAI', lambda **kw:
-        sdk(**kw, http_client=httpx.Client(transport=httpx.MockTransport(transport))))
-    result = client.post('/extract_ingredients', headers=headers, json={'text': 'Ingredients: oats'})
+    responses = iter(())
+    client_class = httpx.Client
+
+    def send(request):
+        requests.append(request)
+        return next(responses)
+
+    def install(*replies):
+        nonlocal responses
+        responses = iter(replies)
+        monkeypatch.setattr(ingredient_api.httpx, "Client",
+                            lambda: client_class(transport=httpx.MockTransport(send)))
+        return requests
+
+    return install
+
+
+def groq_result(names):
+    return httpx.Response(200, json={
+        "choices": [{"finish_reason": "stop",
+                     "message": {"role": "assistant", "content": json.dumps({"names": names})}}],
+    })
+
+
+def gemini_result(indices=(0,)):
+    return httpx.Response(200, json={"candidates": [{
+        "finishReason": "STOP",
+        "content": {"parts": [{"text": json.dumps({
+            "items": [{"index": index, "category": "whole_food", "note": "Listed grain ingredient."}
+                      for index in indices],
+            "summary": "The label lists oats.",
+            "limitations": ["Amounts are unknown."],
+        })}]},
+    }]})
+
+
+def scan(client, headers, text="Ingredients: oats"):
+    return client.post("/extract_ingredients", headers=headers, json={"text": text})
+
+
+def test_two_stage_guest_review_sends_only_extracted_names_to_gemini(api_scanner, provider_transport):
+    client, headers, db = api_scanner
+    requests = provider_transport(groq_result(["oats"]), gemini_result())
+
+    result = scan(client, headers, "Brand text. Ingredients: oats")
+
     assert result.status_code == 200, result.text
-    assert result.json()['ingredients'][0]['name'] == 'Oats'
-    assert result.json()['source'] == 'openai'
-    assert result.json()['disclaimer'] == DISCLAIMER
-    assert requests[0]['store'] is False
-    assert requests[0]['text']['format']['type'] == 'json_schema'
-    assert requests[0]['input'][1]['content'] == 'Ingredients: oats'
-    assert 'dailyLogs' not in db.users.find_one()
+    assert result.json() == {
+        "ingredients": [{"name": "oats", "category": "whole_food", "note": "Listed grain ingredient."}],
+        "summary": "The label lists oats.",
+        "limitations": ["Amounts are unknown."],
+        "source": "groq_gemini",
+        "disclaimer": DISCLAIMER,
+    }
+    groq, gemini = requests
+    groq_body, gemini_body = json.loads(groq.content), json.loads(gemini.content)
+    assert groq.url == "https://api.groq.com/openai/v1/chat/completions"
+    assert groq.headers["Authorization"] == "Bearer groq-test-key"
+    assert groq_body["model"] == "qwen/qwen3.8-27b"
+    assert groq_body["messages"][1] == {"role": "user", "content": "Brand text. Ingredients: oats"}
+    assert groq_body["response_format"]["type"] == "json_schema"
+    assert groq_body["response_format"]["json_schema"]["strict"] is True
+    assert gemini.url == (
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent"
+    )
+    assert gemini.headers["x-goog-api-key"] == "gemini-test-key"
+    assert "Authorization" not in gemini.headers
+    assert json.loads(gemini_body["contents"][0]["parts"][0]["text"]) == [{"index": 0, "name": "oats"}]
+    assert gemini_body["generationConfig"]["responseMimeType"] == "application/json"
+    assert "dailyLogs" not in db.users.find_one()
 
 
-def test_auth_validation_and_status(api_scanner, monkeypatch):
+@pytest.mark.parametrize("key", ["GROQ_API_KEY", "GEMINI_API_KEY"])
+def test_auth_validation_and_both_required_keys(api_scanner, monkeypatch, key):
     client, headers, _ = api_scanner
-    assert client.post('/extract_ingredients', json={'text': 'oats'}).status_code == 401
-    for text in ['', '   ', 'x' * 20001]:
-        assert client.post('/extract_ingredients', headers=headers, json={'text': text}).status_code == 422
-    assert client.get('/food/status').json()['analysis_configured'] is True
-    monkeypatch.delenv('OPENAI_API_KEY')
-    assert client.get('/food/status').json()['analysis_configured'] is False
-    assert client.post('/extract_ingredients', headers=headers, json={'text': 'oats'}).status_code == 503
-    assert client.get('/health').status_code == 200
+    assert scan(client, {}).status_code == 401
+    for text in ("", "   ", "x" * 20001):
+        assert scan(client, headers, text).status_code == 422
+    status = client.get("/food/status").json()
+    assert status["version"] == 2
+    assert status["analysis_configured"] is True
+    assert status["providers_configured"] == {"groq": True, "gemini": True}
+    monkeypatch.delenv(key)
+    assert client.get("/food/status").json()["analysis_configured"] is False
+    assert scan(client, headers).status_code == 503
+    assert client.get("/health").status_code == 200
 
 
-def test_chat_only_key_uses_existing_api_method(api_scanner, monkeypatch):
+@pytest.mark.parametrize(
+    "names, expected_status",
+    [([], 422), (["added sugar"], 503), (["oat"], 503), (["salt", "oats"], 503)],
+)
+def test_unreadable_or_ungrounded_extraction_stops_before_gemini(
+    api_scanner, provider_transport, names, expected_status,
+):
     client, headers, _ = api_scanner
-    paths = []
-    def transport(request):
-        paths.append(request.url.path)
-        if request.url.path.endswith('/responses'):
-            return httpx.Response(403, json={'error': {'message': 'Endpoint permission denied', 'code': 'insufficient_permissions'}})
-        return httpx.Response(200, json={'id': 'chatcmpl_test', 'object': 'chat.completion',
-            'created': 0, 'model': 'gpt-4o-mini', 'choices': [{'index': 0,
-            'finish_reason': 'stop', 'message': {'role': 'assistant', 'content': json.dumps(sample())}}]})
-    sdk = openai.OpenAI
-    monkeypatch.setattr(openai, 'OpenAI', lambda **kw:
-        sdk(**kw, http_client=httpx.Client(transport=httpx.MockTransport(transport))))
-    result = client.post('/extract_ingredients', headers=headers, json={'text': 'Ingredients: oats'})
-    assert result.status_code == 200, result.text
-    assert paths == ['/v1/responses', '/v1/chat/completions']
+    requests = provider_transport(groq_result(names))
+    assert scan(client, headers, "Ingredients: oats, salt").status_code == expected_status
+    assert len(requests) == 1
 
 
-@pytest.mark.parametrize('parsed', [None, LabelReview(ingredients=[], summary='No list', limitations=[])])
-def test_refusal_and_no_ingredients_are_actionable(api_scanner, monkeypatch, parsed):
-    mock_sdk(monkeypatch, parsed)
+@pytest.mark.parametrize("indices", [(), (1,), (0, 0)])
+def test_gemini_cannot_omit_or_add_ingredients(api_scanner, provider_transport, indices):
     client, headers, _ = api_scanner
-    assert client.post('/extract_ingredients', headers=headers, json={'text': 'unreadable'}).status_code == 422
-
-
-def test_provider_errors_do_not_expose_key_or_label(api_scanner, monkeypatch):
-    def fail(**kw): raise RuntimeError('sk-test-not-real private label')
-    monkeypatch.setattr(openai, 'OpenAI', fail)
-    client, headers, _ = api_scanner
-    result = client.post('/extract_ingredients', headers=headers, json={'text': 'private label'})
+    provider_transport(groq_result(["oats"]), gemini_result(indices))
+    result = scan(client, headers)
     assert result.status_code == 503
-    assert 'sk-test' not in result.text and 'private label' not in result.text
+    assert result.headers["X-FemWise-AI-Stage"] == "gemini"
 
 
-def test_scans_share_mongodb_rate_limit(api_scanner, monkeypatch):
-    monkeypatch.setenv('AUTH_RATE_LIMIT', '2')
-    mock_sdk(monkeypatch, LabelReview(**sample()))
+@pytest.mark.parametrize("stage, status, reason", [
+    ("groq", 401, "ai_key_rejected"), ("gemini", 429, "ai_rate_limited")
+])
+def test_provider_errors_hide_credentials_and_label(api_scanner, provider_transport, stage, status, reason):
     client, headers, _ = api_scanner
-    for _ in range(2):
-        assert client.post('/extract_ingredients', headers=headers, json={'text': 'oats'}).status_code == 200
-    assert client.post('/extract_ingredients', headers=headers, json={'text': 'oats'}).status_code == 429
-
-
-@pytest.mark.parametrize('status,code,reason', [(401, None, 'ai_key_rejected'),
-    (429, 'insufficient_quota', 'ai_credit_exhausted')])
-def test_provider_configuration_failures_are_identifiable_without_secrets(api_scanner, monkeypatch, status, code, reason):
-    class ProviderFailure(Exception):
-        status_code = status
-    error = ProviderFailure('private provider payload sk-test-not-real')
-    error.code = code
-    def fail(**kw): raise error
-    monkeypatch.setattr(openai, 'OpenAI', fail)
-    client, headers, _ = api_scanner
-    result = client.post('/extract_ingredients', headers=headers, json={'text': 'oats'})
+    failure = httpx.Response(status, text="private label groq-test-key gemini-test-key")
+    previous = [groq_result(["oats"])] if stage == "gemini" else []
+    provider_transport(*previous, failure)
+    result = scan(client, headers, "private label. Ingredients: oats")
     assert result.status_code == 503
-    assert result.headers['X-FemWise-Error'] == reason
-    assert 'sk-test' not in result.text
+    assert result.headers["X-FemWise-Error"] == reason
+    assert result.headers["X-FemWise-AI-Stage"] == stage
+    assert "test-key" not in result.text and "private label" not in result.text
+
+
+def test_scans_share_mongodb_rate_limit(api_scanner, provider_transport, monkeypatch):
+    client, headers, _ = api_scanner
+    monkeypatch.setenv("AUTH_RATE_LIMIT", "2")
+    requests = provider_transport(groq_result(["oats"]), gemini_result(),
+                                  groq_result(["oats"]), gemini_result())
+    assert scan(client, headers).status_code == 200
+    assert scan(client, headers).status_code == 200
+    assert scan(client, headers).status_code == 429
+    assert len(requests) == 4

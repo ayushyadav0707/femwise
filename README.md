@@ -49,7 +49,7 @@ Most women end up juggling three apps and still guessing.
 | | Feature | What you get |
 |:-:|---|---|
 | 📅 | **Cycle tracking & prediction** | A visual calendar marks your current period, predicted next period, ovulation day and fertile window. Log flow, mood and symptoms daily and watch the outlook update. |
-| 🔍 | **Packaged-food scanner** | Point the camera at an ingredient label. FemWise reads it, checks every ingredient against a PCOS knowledge graph and gives a clear verdict with healthier swaps. |
+| 🔍 | **Packaged-food scanner** | Photograph a label or enter ingredients. FemWise extracts the listed ingredients and shows a plain-language review with limitations. |
 | 🍛 | **Cooked-meal analysis** | Snap a home-cooked dish, type its name, and get an ingredient breakdown rated for PCOS suitability. |
 | 🧘‍♀️ | **Guided self-care** | Choose stress, anxiety or insomnia and follow yoga poses and breathing exercises built for that concern. |
 | 📷 | **Real-time pose matching** | Your camera compares your posture to the reference pose and tells you instantly when your form is right. Runs fully on your phone. |
@@ -75,26 +75,25 @@ flowchart LR
         Mongo[("MongoDB<br/>accounts & logs")]
         Neo4j[("Neo4j<br/>ingredient graph")]
         Chroma[("ChromaDB<br/>dish lookup")]
-        LLM["Gemini + Ollama<br/>extraction & verdicts"]
+        Groq["Groq<br/>ingredient extraction"]
+        Gemini["Gemini<br/>ingredient review"]
     end
 
     App --> MLKit
     App --> MoveNet
     App --> Account --> Mongo
-    App --> Label --> LLM --> Neo4j
+    App --> Label --> Groq --> Gemini
     App --> Meal --> Chroma --> Neo4j
 ```
 
 <details>
-<summary><b>🔎 Food analysis, step by step</b></summary>
+<summary><b>🔎 Packaged-food scanning, step by step</b></summary>
 <br />
 
-1. **Capture.** The user photographs a label or a cooked dish.
-2. **Read.** Google ML Kit extracts the label text on-device.
-3. **Extract.** An LLM (Ollama) turns the raw text into a clean ingredient list.
-4. **Look up.** Each ingredient is matched in a **Neo4j knowledge graph** holding its effect on PCOS, a verdict and alternatives. Cooked dishes are first mapped to their typical ingredients through **ChromaDB**.
-5. **Explain.** Gemini writes a plain-language summary with healthier swaps.
-6. **Show.** The app displays an overall verdict and an ingredient breakdown chart.
+1. Photograph a label, select an image, or type the ingredients.
+2. For images, Google ML Kit reads the text on the phone.
+3. Groq extracts ingredient names. The backend checks that those names appear in the label in order.
+4. Gemini receives the extracted list and writes category notes, a summary, and limitations. The backend checks that the review covers the extracted list.
 
 </details>
 
@@ -173,7 +172,7 @@ flowchart LR
 | Storage | MongoDB | Accounts, profiles, daily logs |
 | Knowledge | Neo4j | Ingredient → effect → verdict → alternative graph |
 | Retrieval | ChromaDB | Dish name → typical ingredients |
-| Inference | OpenAI | Ingredient extraction and plain-language verdicts |
+| Ingredient review | Groq and Gemini | Groq extracts label ingredients and Gemini writes the review |
 | Website | HTML, CSS, JavaScript on Vercel | Landing page and APK download |
 
 ## 🧭 Project links
@@ -206,7 +205,7 @@ flutter pub get
 flutter run --dart-define=ACCOUNT_API_URL=http://10.0.2.2:8002
 ```
 
-`10.0.2.2` reaches your computer from the Android emulator. On a real phone, use your PC's LAN IP. The food-analysis services need Neo4j, ChromaDB and model keys configured separately.
+`10.0.2.2` reaches your computer from the Android emulator. On a real phone, use your PC's LAN IP. The packaged-food scanner requires `GROQ_API_KEY` and `GEMINI_API_KEY` on the backend. See [Render scanner setup](RENDER_SCANNER_SETUP.md).
 
 </details>
 

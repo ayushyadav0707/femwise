@@ -75,6 +75,7 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
   UserProfile? _userProfile; // User profile data (including cycle status)
 
   bool _isOnPeriod = false; // Controls dynamic UI sections
+  bool? _unusualBleedingLastCycle;
 
   @override
   void initState() {
@@ -129,73 +130,48 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
     try {
       final data = await AccountService.instance
           .getDailyLog(DateFormat('yyyy-MM-dd').format(DateTime.now()));
+      if (!mounted || data == null) return;
 
-      if (data != null) {
-        setState(() {
-          _resetLogFields(); // Reset all fields first
+      _isOnPeriod = data['isOnPeriod'] ?? false;
+      _notesController.text = data['notes'] ?? '';
+      _selectedMood = data['mood'] ?? 'Neutral';
 
-          _isOnPeriod = data['isOnPeriod'] ?? false;
-          _notesController.text = data['notes'] ?? '';
-          _selectedMood = data['mood'] ?? 'Neutral'; // Load selected mood
+      if (_isOnPeriod) {
+        _periodFlow = data['periodFlow'] ?? 'None';
+        _menstrualDayController.text = (data['menstrualDay'] ?? '').toString();
 
-          if (_isOnPeriod) {
-            _periodFlow = data['periodFlow'] ?? 'None';
-            _menstrualDayController.text =
-                (data['menstrualDay'] ?? '').toString();
-
-            Map<String, dynamic> symptoms = data['symptoms'] ?? {};
-            _fatigue = symptoms['fatigue'] ?? false;
-            _acne = symptoms['acne'] ?? false;
-            _cramps = symptoms['cramps'] ?? false;
-            _headache = symptoms['headache'] ?? false;
-            _bloating = symptoms['bloating'] ?? false;
-
-            _cervicalMucus = 'Dry';
-            _opkResult = 'Negative';
-            _intercourseToday = false;
-          } else {
-            // NOT_PERIOD
-            _cervicalMucus = data['cervicalMucus'] == 'N/A'
-                ? 'Dry'
-                : (data['cervicalMucus'] ?? 'Dry');
-            _opkResult = data['opkResult'] == 'N/A'
-                ? 'Negative'
-                : (data['opkResult'] ?? 'Negative');
-            _intercourseToday = data['intercourseToday'] ?? false;
-
-            _periodFlow = 'None';
-            _menstrualDayController.clear();
-            _fatigue = false;
-            _acne = false;
-            _cramps = false;
-            _headache = false;
-            _bloating = false;
-          }
-        });
+        final Map<String, dynamic> symptoms = data['symptoms'] ?? {};
+        _fatigue = symptoms['fatigue'] ?? false;
+        _acne = symptoms['acne'] ?? false;
+        _cramps = symptoms['cramps'] ?? false;
+        _headache = symptoms['headache'] ?? false;
+        _bloating = symptoms['bloating'] ?? false;
       } else {
-        _resetLogFields();
-        _isOnPeriod = (_userProfile?.currentCycleStatus == 'ON_PERIOD');
+        _cervicalMucus = data['cervicalMucus'] == 'N/A'
+            ? 'Dry'
+            : (data['cervicalMucus'] ?? 'Dry');
+        _opkResult = data['opkResult'] == 'N/A'
+            ? 'Negative'
+            : (data['opkResult'] ?? 'Negative');
+        _intercourseToday = data['intercourseToday'] ?? false;
+        _unusualBleedingLastCycle = data['unusualBleedingLastCycle'] as bool?;
       }
     } catch (e) {
       print('Error loading daily log for today: $e');
     }
   }
 
-  void _resetLogFields() {
-    setState(() {
-      _periodFlow = 'None';
-      _cervicalMucus = 'Dry';
-      _opkResult = 'Negative';
-      _intercourseToday = false;
-      _notesController.clear();
-      _menstrualDayController.clear();
-      _fatigue = false;
-      _acne = false;
-      _cramps = false;
-      _headache = false;
-      _bloating = false;
-      _selectedMood = 'Neutral'; // Reset mood to default
-    });
+  void _resetCycleFields() {
+    _periodFlow = 'None';
+    _cervicalMucus = 'Dry';
+    _opkResult = 'Negative';
+    _intercourseToday = false;
+    _menstrualDayController.clear();
+    _fatigue = false;
+    _acne = false;
+    _cramps = false;
+    _headache = false;
+    _bloating = false;
   }
 
   Future<bool?> _showUnusualBleedingDialog() async {
@@ -256,12 +232,14 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
         'mood': _selectedMood, // Save selected mood
       };
 
-      Map<String, dynamic> userProfileUpdateData = {};
+      final userProfileUpdateData = <String, dynamic>{
+        'currentCycleStatus': _isOnPeriod ? 'ON_PERIOD' : 'NOT_PERIOD',
+      };
 
       if (_isOnPeriod) {
+        final menstrualDay = int.parse(_menstrualDayController.text.trim());
         logData['periodFlow'] = _periodFlow;
-        logData['menstrualDay'] =
-            int.tryParse(_menstrualDayController.text.trim());
+        logData['menstrualDay'] = menstrualDay;
 
         // Symptoms relevant during period
         logData['symptoms'] = {
@@ -276,11 +254,8 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
         logData['opkResult'] = 'N/A';
         logData['intercourseToday'] = false;
 
-        if (int.tryParse(_menstrualDayController.text.trim()) == 1) {
+        if (menstrualDay == 1) {
           userProfileUpdateData['lastPeriodStartDate'] = docId;
-          userProfileUpdateData['currentCycleStatus'] = 'ON_PERIOD';
-        } else {
-          userProfileUpdateData['currentCycleStatus'] = 'ON_PERIOD';
         }
       } else {
         // NOT_PERIOD
@@ -293,12 +268,14 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
         logData['symptoms'] =
             {}; // No specific period symptoms if not on period
 
-        if (_userProfile?.currentCycleStatus == 'ON_PERIOD') {
-          userProfileUpdateData['currentCycleStatus'] = 'NOT_PERIOD';
-          logData['unusualBleedingLastCycle'] =
-              await _showUnusualBleedingDialog();
-        } else {
-          userProfileUpdateData['currentCycleStatus'] = 'NOT_PERIOD';
+        if (_unusualBleedingLastCycle == null &&
+            _userProfile?.currentCycleStatus == 'ON_PERIOD') {
+          final answer = await _showUnusualBleedingDialog();
+          if (!mounted || answer == null) return;
+          _unusualBleedingLastCycle = answer;
+        }
+        if (_unusualBleedingLastCycle != null) {
+          logData['unusualBleedingLastCycle'] = _unusualBleedingLastCycle;
         }
       }
 
@@ -519,7 +496,7 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
                               onChanged: (bool newValue) {
                                 setState(() {
                                   _isOnPeriod = newValue;
-                                  _resetLogFields();
+                                  _resetCycleFields();
                                   if (newValue) {
                                     _periodFlow = 'Heavy';
                                     _menstrualDayController.text = '1';
@@ -566,13 +543,12 @@ class _DailyLogScreenState extends State<DailyLogScreen> {
                                       FilteringTextInputFormatter.digitsOnly
                                     ],
                                     validator: (value) {
-                                      if (_isOnPeriod &&
-                                          (value == null || value.isEmpty)) {
+                                      if (value == null || value.isEmpty) {
                                         return 'Please enter your menstrual day.';
                                       }
-                                      if (_isOnPeriod &&
-                                          int.tryParse(value!) == null) {
-                                        return 'Please enter a valid number.';
+                                      final day = int.tryParse(value);
+                                      if (day == null || day < 1) {
+                                        return 'Enter a menstrual day of 1 or more.';
                                       }
                                       return null;
                                     },

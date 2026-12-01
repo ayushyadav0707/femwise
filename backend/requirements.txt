@@ -1,2 +1,2 @@
-# Production API: MongoDB accounts and OpenAI ingredient scanner.
+# Production API: MongoDB accounts and Groq/Gemini ingredient scanner.
 -r requirements-accounts.txt

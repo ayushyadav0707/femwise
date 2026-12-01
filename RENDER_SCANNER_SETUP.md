@@ -1,49 +1,44 @@
-# Restore ingredient analysis on the existing Render service
+# Deploy the FemWise API on your Render account
 
-The scanner is now part of `backend/account_api.py`. Use the existing
-`https://femwise.onrender.com` service; no extra server is needed.
+FemWise uses one Python web service for anonymous scanner sessions and ingredient review. MongoDB handles sessions and rate limits. Groq extracts ingredient names from label text and Gemini receives the extracted list to write the review. Tracking profiles and logs in the guest app stay on the phone.
 
-Render settings:
+## Create the service
 
-- Root directory: `backend`
-- Build command: `pip install -r requirements.txt`
-- Start command: `uvicorn account_api:app --host 0.0.0.0 --port $PORT`
-- Keep your existing `MONGODB_URI`, database name and `OPENAI_API_KEY` values.
-- `OPENAI_MODEL` is optional and defaults to `gpt-4o-mini`.
+Connect your GitHub repository to Render under your own account. If `render.yaml` is already on the branch you want to deploy, create a Blueprint from it. You can also create a Python Web Service directly from the existing repository with these settings.
 
-After the updated code reaches the connected GitHub branch, let Render deploy
-it automatically or select **Manual Deploy → Deploy latest commit**.
-If your build command already uses `requirements-accounts.txt`, it also works:
-that file now includes the OpenAI SDK.
+| Render setting | Value |
+| --- | --- |
+| Root directory | `backend` |
+| Runtime | Python |
+| Build command | `python -m pip install -r requirements.txt` |
+| Start command | `uvicorn account_api:app --host 0.0.0.0 --port $PORT` |
+| Health check path | `/health` |
+| Python version | `PYTHON_VERSION=3.12.14` |
 
-Open `https://femwise.onrender.com/food/status` after deployment. It should return
-`ingredient_scanner: true`, `analysis_configured: true`, and `version: 1`.
-Configuration status only confirms a key is present. A successful ingredient
-request is needed to confirm the key's billing and model access.
+Deploy the GitHub branch containing the Groq and Gemini changes. In the Render dashboard, open the service's **Environment** page and add these variables.
 
-The route is `POST /extract_ingredients` with JSON `{"text":"Ingredients: oats"}`.
-The app obtains an anonymous session automatically through `/auth/guest`; there
-is no login screen. The route validates input, shares the MongoDB-backed request
-limit, handles provider errors and returns a structured AI label review.
-The API uses OpenAI Structured Outputs, following the
-[official OpenAI documentation](https://developers.openai.com/api/docs/guides/structured-outputs).
+| Variable | Value |
+| --- | --- |
+| `MONGODB_URI` | Connection string for your MongoDB deployment |
+| `GROQ_API_KEY` | Inference API key from the [GroqCloud API Keys](https://console.groq.com/keys) |
+| `GEMINI_API_KEY` | Gemini API key from [Google AI Studio](https://aistudio.google.com/api-keys) |
 
-The scanner sends ingredient text to the backend and OpenAI. It does not send
-tracking records or retain ingredient text/analysis in MongoDB. It does not
-claim results are verified against the old ingredient knowledge graph. The
-legacy Neo4j/Ollama/Chroma services are not required for this route. Cooked-food
-analysis remains unavailable and its button stays hidden.
+Set `MONGODB_DATABASE` to use a database name other than `femwise`. If using MongoDB Atlas, configure its network access for the Render service. You can override `GROQ_MODEL` and `GEMINI_MODEL`, which default to `qwen/qwen3.8-27b` and `gemini-3.1-flash-lite`.
 
-APK: `build/app/outputs/flutter-apk/FemWise-scanner-demo-v1.0.2.apk`.
-Scanner: bottom food icon → **Scan Ingredients** → camera, gallery or typed input.
+The Blueprint selects Render's free instance for testing. Its first request after an idle period can take longer while the service starts.
 
-Five sample irregular cycles span about five months. Fresh installations show
-demo history. On an existing installation, use the top-right menu → **Show demo
-history**. Choose **Use my own records** to return to your real encrypted data.
-The datasets use separate storage keys; enabling demo history does not overwrite
-real records. Demo history is marked as sample data and stays on the phone.
+## Verify the new URL and build the APK
 
-Validation: 14 Flutter tests passed; 24 backend tests passed and 1 real-MongoDB
-integration test was skipped. The provider request/structured parser was tested
-with mocked HTTP responses. Device camera, OCR and playback need a physical
-phone check; no device was connected. This APK is debug-signed, for testing.
+1. Open `/health` on the new HTTPS URL and check for an `ok` response from MongoDB.
+2. Open `/food/status` and check that `version` is `2` and `analysis_configured` is `true`. The response also reports whether each provider key is configured. Submit a synthetic label through the app to verify that both stages succeed.
+3. Build with the new HTTPS URL. Use the existing signing key if you want Android to update the installed app and keep its data.
+
+```powershell
+$apiUrl = 'https://YOUR-SERVICE.onrender.com'
+flutter build apk --release --split-per-abi "--dart-define=ACCOUNT_API_URL=$apiUrl"
+python scripts/VerifyApk.py build/app/outputs/flutter-apk/app-arm64-v8a-release.apk --api-url $apiUrl
+```
+
+The packaged-food scanner defaults to the account API URL. Leave `PACKAGED_FOOD_API_URL` unset so both scanner sessions and ingredient review use the new service. The APK must be rebuilt with the new URL before an existing installation uses it.
+
+[Render FastAPI guide](https://render.com/docs/deploy-fastapi) · [Render environment variables](https://render.com/docs/configure-environment-variables)

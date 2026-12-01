@@ -1,8 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:femwise/services/account_service.dart';
 import 'package:intl/intl.dart';
-import 'dart:math'; // Import for min/max functions
 import 'package:femwise/screens/daily_log_screen.dart';
 import 'package:google_fonts/google_fonts.dart'; // Import google_fonts
 import 'package:femwise/screens/symptom_selection_screen.dart'; // Adjust path as needed for your symptom selection screen
@@ -15,8 +15,6 @@ enum CalendarMarkerType {
   predictedPeriod,
   predictedOvulation,
   predictedFertile,
-  // Removed 'selectedDay' from enum
-  today,
 }
 
 class HomeScreen extends StatefulWidget {
@@ -26,8 +24,10 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  DateTime _today = DateUtils.dateOnly(DateTime.now());
   DateTime _focusedDay = DateTime.now();
+  Timer? _dayChangeTimer;
   Map<String, dynamic>? _userData;
   bool _isLoading = true;
   Map<String, dynamic> _dailyLogs = {};
@@ -40,7 +40,8 @@ class _HomeScreenState extends State<HomeScreen> {
   // Calculated prediction dates
   DateTime? _predictedNextPeriodStart;
   DateTime? _predictedOvulationDay;
-  List<DateTime> _predictedFertileWindow = [];
+  final List<DateTime> _predictedFertileWindow = [];
+  bool _periodEstimateExpired = false;
 
   // Define shades for current period days: darker to lighter reds
   final List<Color> _periodShades = [
@@ -68,8 +69,46 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _scheduleDayChange();
     _fetchUserDataAndMakeInitialPrediction();
   }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshToday();
+  }
+
+  @override
+  void dispose() {
+    _dayChangeTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  void _scheduleDayChange() {
+    _dayChangeTimer?.cancel();
+    final now = DateTime.now();
+    final midnight = DateUtils.addDaysToDate(now, 1);
+    _dayChangeTimer = Timer(midnight.difference(now), _refreshToday);
+  }
+
+  void _refreshToday() {
+    final today = DateUtils.dateOnly(DateTime.now());
+    if (!isSameDay(today, _today)) {
+      setState(() {
+        if (isSameDay(_focusedDay, _today)) _focusedDay = today;
+        _today = today;
+        _makeFormulaBasedPrediction();
+      });
+    }
+    _scheduleDayChange();
+  }
+
+  int _daysBetween(DateTime start, DateTime end) =>
+      DateTime.utc(end.year, end.month, end.day)
+          .difference(DateTime.utc(start.year, start.month, start.day))
+          .inDays;
 
   // Fetches user profile data and then triggers prediction calculation
   Future<void> _fetchUserDataAndMakeInitialPrediction() async {
@@ -128,56 +167,46 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // Calculates future predictions based on fetched user data
   void _makeFormulaBasedPrediction() {
-    if (_lastPeriodStartDate != null &&
-        _typicalCycleLength != null &&
-        _typicalCycleLength! > 0) {
-      // Predicted Next Period Start: Add typical cycle length to last period start
-      _predictedNextPeriodStart =
-          _lastPeriodStartDate!.add(Duration(days: _typicalCycleLength!));
+    _periodEstimateExpired = false;
+    _predictedNextPeriodStart = null;
+    _predictedOvulationDay = null;
+    _predictedFertileWindow.clear();
 
-      // Ovulation is typically around 14 days before the *next* period
-      _predictedOvulationDay =
-          _predictedNextPeriodStart!.subtract(const Duration(days: 14));
+    final lastStart = _lastPeriodStartDate;
+    final cycleLength = _typicalCycleLength;
+    if (lastStart == null || cycleLength == null || cycleLength <= 0) return;
 
-      _predictedFertileWindow.clear();
-      // Fertile window is typically 5 days before ovulation, ovulation day, and 1 day after ovulation
-      if (_predictedOvulationDay != null) {
-        for (int i = -5; i <= 1; i++) {
-          _predictedFertileWindow
-              .add(_predictedOvulationDay!.add(Duration(days: i)));
-        }
-      }
-    } else {
-      // Clear predictions if data is insufficient
-      _predictedNextPeriodStart = null;
-      _predictedOvulationDay = null;
-      _predictedFertileWindow.clear();
+    final estimatedStart = DateUtils.addDaysToDate(lastStart, cycleLength);
+    if (estimatedStart.isBefore(_today)) {
+      _periodEstimateExpired = true;
+      return;
+    }
+
+    _predictedNextPeriodStart = estimatedStart;
+    final ovulation = DateUtils.addDaysToDate(estimatedStart, -14);
+    _predictedOvulationDay = ovulation;
+    for (var offset = -5; offset <= 1; offset++) {
+      _predictedFertileWindow.add(DateUtils.addDaysToDate(ovulation, offset));
     }
   }
 
   // Determines what markers/visuals apply to a given day on the calendar
   List<CalendarMarkerType> _getMarkerTypesForDay(DateTime day) {
-    List<CalendarMarkerType> types = [];
-
-    // Check for current period days (based on lastPeriodStartDate and averagePeriodDuration)
-    if (_lastPeriodStartDate != null && _averagePeriodDuration != null) {
-      for (int i = 0; i < _averagePeriodDuration!; i++) {
-        DateTime periodDay = _lastPeriodStartDate!.add(Duration(days: i));
-        if (isSameDay(periodDay, day)) {
-          types.add(CalendarMarkerType.currentPeriod);
-          break; // Only add once per day
-        }
-      }
-    }
-
-    if (_dailyLogs[DateFormat('yyyy-MM-dd').format(day)]?['isOnPeriod'] ==
-            true &&
-        !types.contains(CalendarMarkerType.currentPeriod)) {
+    final types = <CalendarMarkerType>[];
+    final loggedPeriod = _dailyLogs[DateFormat('yyyy-MM-dd').format(day)]
+        ?['isOnPeriod'];
+    final lastStart = _lastPeriodStartDate;
+    final dayIndex = lastStart == null ? -1 : _daysBetween(lastStart, day);
+    if (loggedPeriod == true ||
+        (loggedPeriod != false &&
+            dayIndex >= 0 &&
+            dayIndex < (_averagePeriodDuration ?? 0))) {
       types.add(CalendarMarkerType.currentPeriod);
     }
 
     // Check for predicted period
-    if (_predictedNextPeriodStart != null &&
+    if (loggedPeriod != false &&
+        _predictedNextPeriodStart != null &&
         isSameDay(_predictedNextPeriodStart!, day)) {
       types.add(CalendarMarkerType.predictedPeriod);
     }
@@ -344,6 +373,15 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ? 'Yes'
                                   : 'No',
                               valueColor: Colors.pink.shade700,
+                            ),
+                          if (logData['unusualBleedingLastCycle'] is bool)
+                            _buildDetailRow(
+                              context,
+                              icon: Icons.bloodtype_outlined,
+                              label: 'Spotting last cycle:',
+                              value: logData['unusualBleedingLastCycle'] == true
+                                  ? 'Yes'
+                                  : 'No',
                             ),
                           ],
                         ),
@@ -607,9 +645,7 @@ class _HomeScreenState extends State<HomeScreen> {
               _buildCalendar(),
               const SizedBox(height: 25),
 
-              if (_userData != null &&
-                  (_predictedNextPeriodStart != null ||
-                      _predictedOvulationDay != null))
+              if (_predictedNextPeriodStart != null || _periodEstimateExpired)
                 _buildPredictionSummaryCard(),
               const SizedBox(height: 20), // Extra space at bottom
             ],
@@ -625,7 +661,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           )
               .then((_) {
-            _fetchUserDataAndMakeInitialPrediction(); // Refresh data after returning from log screen
+            if (mounted) _fetchUserDataAndMakeInitialPrediction();
           });
         },
         tooltip: 'Log Data',
@@ -721,17 +757,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
 
     // Calculate current cycle day
-    int? currentCycleDay;
-    double progressValue = 0.0;
-    if (_lastPeriodStartDate != null &&
-        _typicalCycleLength != null &&
-        _typicalCycleLength! > 0) {
-      currentCycleDay =
-          DateTime.now().difference(_lastPeriodStartDate!).inDays + 1;
-      progressValue = currentCycleDay / _typicalCycleLength!;
-      progressValue =
-          progressValue.clamp(0.0, 1.0); // Ensure value is between 0 and 1
-    }
+    final lastStart = _lastPeriodStartDate!;
+    final cycleLength = _typicalCycleLength!;
+    final currentCycleDay = _daysBetween(lastStart, _today) + 1;
+    final progressValue = (currentCycleDay / cycleLength).clamp(0.0, 1.0);
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 20.0),
@@ -776,72 +805,63 @@ class _HomeScreenState extends State<HomeScreen> {
                 thickness: 1.5,
                 height: 25),
 
-            // --- New: Cycle Day and Progress Bar ---
-            if (_lastPeriodStartDate != null &&
-                _typicalCycleLength != null &&
-                _typicalCycleLength! > 0)
+            if (currentCycleDay > 0)
               Padding(
                 padding: const EdgeInsets.only(bottom: 15.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Cycle Day: ${currentCycleDay ?? 'N/A'} / ${_typicalCycleLength ?? 'N/A'}',
+                      'Cycle Day: $currentCycleDay',
                       style: GoogleFonts.montserrat(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                         color: Colors.deepPurple.shade700,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    LinearProgressIndicator(
-                      value: progressValue,
-                      backgroundColor: Colors.grey.shade300,
-                      color:
-                          colorScheme.primary, // Use primary color for progress
-                      minHeight: 10,
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                    const SizedBox(height: 10),
+                    if (!_periodEstimateExpired) ...[
+                      const SizedBox(height: 8),
+                      LinearProgressIndicator(
+                        value: progressValue,
+                        backgroundColor: Colors.grey.shade300,
+                        color: colorScheme.primary,
+                        minHeight: 10,
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ],
                   ],
                 ),
               ),
-            // --- End New Section ---
-
             _buildInfoRow(
                 'Last Period Start:',
-                _lastPeriodStartDate != null
-                    ? DateFormat('MMM dd, yyyy').format(_lastPeriodStartDate!)
-                    : 'N/A',
+                DateFormat('MMM dd, yyyy').format(lastStart),
                 Icons.calendar_today_rounded, // Calendar icon
                 Colors.pink.shade400),
             _buildInfoRow(
                 'Next Period Est.:',
-                _predictedNextPeriodStart != null
-                    ? DateFormat('MMM dd, yyyy')
-                        .format(_predictedNextPeriodStart!)
-                    : 'N/A',
+                _periodEstimateExpired
+                    ? 'Estimate passed'
+                    : DateFormat('MMM dd, yyyy')
+                        .format(_predictedNextPeriodStart!),
                 Icons.bloodtype_outlined, // Blood drop icon
                 _predictedPeriodColor),
-            _buildInfoRow(
-                'Ovulation Est.:',
-                _predictedOvulationDay != null
-                    ? DateFormat('MMM dd, yyyy').format(_predictedOvulationDay!)
-                    : 'N/A',
-                Icons.egg_alt_outlined, // Egg icon
-                _predictedOvulationTextColor // Use text color directly
-                ),
-            _buildInfoRow(
-                'Fertile Window:',
-                _predictedFertileWindow.isNotEmpty
-                    ? '${DateFormat('MMM dd').format(_predictedFertileWindow.first)} - ${DateFormat('MMM dd, yyyy').format(_predictedFertileWindow.last)}'
-                    : 'N/A',
-                Icons.favorite_border_rounded, // Heart outline icon
-                _predictedFertileTextColor // Use text color directly
-                ),
+            if (!_periodEstimateExpired) ...[
+              _buildInfoRow(
+                  'Ovulation Est.:',
+                  DateFormat('MMM dd, yyyy').format(_predictedOvulationDay!),
+                  Icons.egg_alt_outlined,
+                  _predictedOvulationTextColor),
+              _buildInfoRow(
+                  'Fertile Window:',
+                  '${DateFormat('MMM dd').format(_predictedFertileWindow.first)} - ${DateFormat('MMM dd, yyyy').format(_predictedFertileWindow.last)}',
+                  Icons.favorite_border_rounded,
+                  _predictedFertileTextColor),
+            ],
             const SizedBox(height: 20),
             Text(
-              'Note: These are initial estimates. Predictions will become more accurate as you log daily data!',
+              _periodEstimateExpired
+                  ? 'Log your latest period start to refresh your outlook.'
+                  : 'Estimates use your last period start and typical cycle length.',
               style: GoogleFonts.montserrat(
                 fontSize: 12,
                 fontStyle: FontStyle.italic,
@@ -886,6 +906,60 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildCalendarDay(DateTime day, {bool isToday = false}) {
+    final markers = _getMarkerTypesForDay(day);
+    var textColor = isToday ? Colors.black87 : Colors.grey.shade800;
+    Color? fillColor = isToday ? _todayFillColor : null;
+    var fontWeight = isToday ? FontWeight.bold : FontWeight.normal;
+
+    if (markers.contains(CalendarMarkerType.currentPeriod)) {
+      final log = _dailyLogs[DateFormat('yyyy-MM-dd').format(day)];
+      final loggedDay = log?['menstrualDay'];
+      final lastStart = _lastPeriodStartDate;
+      final dayIndex = loggedDay is int
+          ? loggedDay - 1
+          : lastStart == null
+              ? 0
+              : _daysBetween(lastStart, day);
+      fillColor = _periodShades[dayIndex.clamp(0, _periodShades.length - 1)];
+      textColor = Colors.white;
+      fontWeight = FontWeight.bold;
+    } else if (markers.contains(CalendarMarkerType.predictedPeriod)) {
+      fillColor = _predictedPeriodColor;
+      textColor = Colors.white;
+      fontWeight = FontWeight.bold;
+    } else if (!isToday &&
+        markers.contains(CalendarMarkerType.predictedOvulation)) {
+      textColor = _predictedOvulationTextColor;
+      fontWeight = FontWeight.bold;
+    } else if (!isToday && markers.contains(CalendarMarkerType.predictedFertile)) {
+      textColor = _predictedFertileTextColor;
+      fontWeight = FontWeight.bold;
+    }
+
+    return Container(
+      margin: const EdgeInsets.all(6.0),
+      decoration: fillColor == null
+          ? null
+          : BoxDecoration(
+              color: fillColor,
+              shape: BoxShape.circle,
+              border: isToday
+                  ? Border.all(color: _todayBorderColor, width: 2.5)
+                  : null,
+            ),
+      alignment: Alignment.center,
+      child: Text(
+        '${day.day}',
+        style: GoogleFonts.montserrat(
+          color: textColor,
+          fontWeight: fontWeight,
+          fontSize: isToday ? 15 : 14,
+        ),
+      ),
+    );
+  }
+
   // Builds the TableCalendar widget
   Widget _buildCalendar() {
     // Access the current theme's colorScheme
@@ -918,6 +992,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 firstDay: DateTime.utc(2020, 1, 1),
                 lastDay: DateTime.utc(2030, 12, 31),
                 focusedDay: _focusedDay,
+                currentDay: _today,
                 calendarFormat: CalendarFormat.month,
                 rowHeight: 50.0,
                 onDaySelected: (selectedDay, focusedDay) async {
@@ -963,106 +1038,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       size: 30), // Lighter purple
                 ),
                 calendarBuilders: CalendarBuilders(
-                  // TODAY BUILDER - Ensures today is always purple
-                  todayBuilder: (context, day, focusedDay) {
-                    return Container(
-                      margin: const EdgeInsets.all(6.0),
-                      decoration: BoxDecoration(
-                        color: _todayFillColor, // Your specified purple fill
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                            color: _todayBorderColor,
-                            width: 2.5), // Your specified purple border
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        '${day.day}', // This is where the day number is drawn
-                        style: GoogleFonts.montserrat(
-                          color: Colors.black87, // Dark text for readability
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
-                      ),
-                    );
-                  },
-                  // DEFAULT BUILDER for all other days
-                  defaultBuilder: (context, day, focusedDay) {
-                    // Crucial: If the day is today, return null.
-                    // This explicitly ensures the dedicated 'todayBuilder'
-                    // is used for today, preventing any conflicts.
-                    if (isSameDay(day, DateTime.now())) {
-                      return null;
-                    }
-
-                    final markerTypes = _getMarkerTypesForDay(day);
-
-                    Color textColor =
-                        Colors.grey.shade800; // Default text color
-                    Color? backgroundCircleColor;
-                    FontWeight textFontWeight = FontWeight.normal;
-                    BoxBorder?
-                        border; // Not used for these markers, but kept for consistency
-
-                    // Apply styles for period days (these are circles)
-                    if (markerTypes
-                            .contains(CalendarMarkerType.currentPeriod) &&
-                        _lastPeriodStartDate != null) {
-                      int periodDayIndex = (_dailyLogs[DateFormat('yyyy-MM-dd')
-                                  .format(day)]?['menstrualDay'] as int?) !=
-                              null
-                          ? (_dailyLogs[DateFormat('yyyy-MM-dd').format(day)]
-                                  ['menstrualDay'] as int) -
-                              1
-                          : day.difference(_lastPeriodStartDate!).inDays;
-                      backgroundCircleColor = _periodShades[max(
-                          0, min(periodDayIndex, _periodShades.length - 1))];
-                      textColor = Colors.white;
-                      textFontWeight = FontWeight.bold;
-                    } else if (markerTypes
-                        .contains(CalendarMarkerType.predictedPeriod)) {
-                      backgroundCircleColor = _predictedPeriodColor;
-                      textColor = Colors.white;
-                      textFontWeight = FontWeight.bold;
-                    }
-
-                    // Apply text colors for ovulation and fertile window (text-only markers on calendar)
-                    // These apply only if no background circle color is already applied by period markers.
-                    if (backgroundCircleColor == null) {
-                      if (markerTypes
-                          .contains(CalendarMarkerType.predictedOvulation)) {
-                        textColor = _predictedOvulationTextColor;
-                        textFontWeight = FontWeight.bold;
-                      } else if (markerTypes
-                          .contains(CalendarMarkerType.predictedFertile)) {
-                        textColor = _predictedFertileTextColor;
-                        textFontWeight = FontWeight.bold;
-                      }
-                    }
-
-                    // Determine the final decoration for the day cell
-                    BoxDecoration? dayDecoration;
-                    if (backgroundCircleColor != null) {
-                      dayDecoration = BoxDecoration(
-                        color: backgroundCircleColor,
-                        shape: BoxShape.circle,
-                        border: border,
-                      );
-                    }
-
-                    return Container(
-                      margin: const EdgeInsets.all(6.0),
-                      decoration: dayDecoration,
-                      alignment: Alignment.center,
-                      child: Text(
-                        '${day.day}',
-                        style: GoogleFonts.montserrat(
-                          color: textColor,
-                          fontWeight: textFontWeight,
-                          fontSize: 15,
-                        ),
-                      ),
-                    );
-                  },
+                  todayBuilder: (_, day, __) =>
+                      _buildCalendarDay(day, isToday: true),
+                  defaultBuilder: (_, day, __) => _buildCalendarDay(day),
                 ),
               ),
               Divider(

@@ -105,6 +105,14 @@ def test_two_stage_guest_review_sends_only_extracted_names_to_gemini(api_scanner
     assert "dailyLogs" not in db.users.find_one()
 
 
+def test_groq_schema_rejection_retries_with_json_object(api_scanner, provider_transport):
+    client, headers, _ = api_scanner
+    requests = provider_transport(httpx.Response(400), groq_result(["oats"]), gemini_result())
+
+    assert scan(client, headers).status_code == 200
+    assert json.loads(requests[1].content)["response_format"] == {"type": "json_object"}
+
+
 @pytest.mark.parametrize("key", ["GROQ_API_KEY", "GEMINI_API_KEY"])
 def test_auth_validation_and_both_required_keys(api_scanner, monkeypatch, key):
     client, headers, _ = api_scanner

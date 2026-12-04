@@ -89,22 +89,33 @@ foods as medically safe or unsafe for PCOS, or give diagnosis or treatment advic
 
 
 def groq_extract(client: httpx.Client, key: str, text: str) -> list[str]:
-    response = client.post(
-        "https://api.groq.com/openai/v1/chat/completions",
-        headers={"Authorization": f"Bearer {key}"},
-        json={
-            "model": os.getenv("GROQ_MODEL", DEFAULT_GROQ_MODEL),
-            "messages": [{"role": "system", "content": EXTRACTION_PROMPT},
-                         {"role": "user", "content": text}],
-            "response_format": {
-                "type": "json_schema",
-                "json_schema": {"name": "extracted_ingredients", "strict": True,
-                                "schema": ExtractedIngredients.model_json_schema()},
+    def request(response_format, timeout):
+        return client.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={"Authorization": f"Bearer {key}"},
+            json={
+                "model": os.getenv("GROQ_MODEL", DEFAULT_GROQ_MODEL),
+                "messages": [{"role": "system", "content": EXTRACTION_PROMPT},
+                             {"role": "user", "content": text}],
+                "response_format": response_format,
+                "max_completion_tokens": 4096,
             },
-            "max_completion_tokens": 4096,
+            timeout=timeout,
+        )
+
+    deadline = time.monotonic() + 30.0
+    response = request(
+        {
+            "type": "json_schema",
+            "json_schema": {"name": "extracted_ingredients", "strict": True,
+                            "schema": ExtractedIngredients.model_json_schema()},
         },
-        timeout=30.0,
+        30.0,
     )
+    if response.status_code == 400:
+        remaining = deadline - time.monotonic()
+        if remaining > 0:
+            response = request({"type": "json_object"}, remaining)
     response.raise_for_status()
     choice = response.json()["choices"][0]
     message = choice["message"]

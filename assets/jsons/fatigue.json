@@ -1,0 +1,24 @@
+[
+  {
+    "title": "A Quiet Reset",
+    "goal": "Take a short break at a comfortable pace.",
+    "steps": [
+      {
+        "step": 1,
+        "type": "breathing",
+        "title": "Settle In",
+        "instructions": "Sit with your back supported and your feet resting on the floor. Relax your shoulders and breathe at your usual pace.",
+        "duration_minutes": 1,
+        "image": "assets/pose_images_stress/easy_pose_sukhasana.jpg"
+      },
+      {
+        "step": 2,
+        "type": "breathing",
+        "title": "Pause Before You Continue",
+        "instructions": "Let your hands rest in your lap. Take a quiet moment and resume your day when you feel ready.",
+        "duration_minutes": 1,
+        "image": "assets/pose_images_stress/easy_pose_sukhasana.jpg"
+      }
+    ]
+  }
+]

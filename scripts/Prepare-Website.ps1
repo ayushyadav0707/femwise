@@ -10,7 +10,7 @@ $destination = Join-Path $root "build/website/femwise-$version"
 
 $siteFiles = @(
     'index.html', 'vercel.json', 'css/style.css', 'js/main.js',
-    'assets/brand/illustration.png',
+    'assets/brand/illustration.png', 'assets/brand/femwise-icon.png',
     'assets/screens/4.jpg', 'assets/screens/7.jpg', 'assets/screens/10.jpg',
     'assets/screens/12.jpg', 'assets/screens/13.jpg', 'assets/screens/14.jpg',
     'assets/screens/f1.jpg', 'assets/screens/f2.jpg', 'assets/screens/f3.jpg',

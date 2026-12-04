@@ -7,7 +7,7 @@ import zipfile
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('apk', type=Path)
-parser.add_argument('--api-url', default='https://femwise-oj0o.onrender.com',
+parser.add_argument('--api-url', default='https://femwise-api-oregon.onrender.com',
                     help='Backend URL expected in the compiled app')
 args = parser.parse_args()
 apk = args.apk
@@ -16,7 +16,7 @@ prefix = 'assets/flutter_assets/'
 with zipfile.ZipFile(apk) as archive:
     names = set(archive.namelist())
     references = {'assets/music.mp3', 'assets/models/movenet_lightning.tflite'}
-    for symptom in ('stress', 'anxiety', 'insomnia'):
+    for symptom in ('stress', 'anxiety', 'insomnia', 'fatigue', 'cramps'):
         guides = json.loads(archive.read(prefix + f'assets/jsons/{symptom}.json'))
         for guide in guides:
             for step in guide['steps']:

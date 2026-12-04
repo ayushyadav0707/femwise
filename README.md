@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/logo.jpg" alt="FemWise" width="120">
+<img src="website/assets/brand/femwise-icon.png" alt="FemWise" width="120">
 
 # FemWise
 
@@ -16,7 +16,7 @@ A PCOS wellness companion for Android with cycle tracking, ingredient label revi
 | --- | --- |
 | Cycle tracking | Record flow, mood, symptoms, and notes. Browse past entries and see estimates based on your cycle profile. |
 | Ingredient scanner | Photograph a label, pick an image, or enter ingredients. Get category notes, a summary, and limitations. |
-| Guided self-care | Follow routines for stress, anxiety, or insomnia. Use on-device pose matching or continue with a timer. |
+| Guided self-care | Follow routines for stress, anxiety, insomnia, fatigue, or cramps. Use on-device pose matching where available or follow a timer. |
 | Guest and demo modes | Start without signing in. Sample history is stored separately from personal records. |
 
 Cycle records stay on the phone in encrypted storage. The scanner reads images on the phone and sends ingredient text to the backend for review. MoveNet processes pose frames on-device.
@@ -75,7 +75,7 @@ To prepare the static site and attach both signed APKs, run the packaging script
 The script prints the versioned folder under `build/website/`. Serve that folder to preview the site with both APK links. Deploy the folder with Vercel's compressed upload mode.
 
 ```powershell
-npx vercel deploy --prod --archive=tgz --cwd build/website/femwise-1.0.7
+npx vercel deploy --prod --archive=tgz --cwd build/website/femwise-1.0.10
 ```
 
 Use the folder printed by the script if the version changes. If Vercel asks you to link a project, select the existing `femwise-website` project in your account. The static website needs no API keys or database credentials.
@@ -88,7 +88,7 @@ This project is deployed from the prepared folder because it contains the signed
 | --- | --- |
 | Vercel | [FemWise website](https://femwise-website.vercel.app/) · [APK downloads](https://femwise-website.vercel.app/#download) · [Website source](website/index.html) |
 | GitHub | [ayushyadav0707/femwise](https://github.com/ayushyadav0707/femwise) |
-| Render API | [Health check](https://femwise-oj0o.onrender.com/health) · [Scanner status](https://femwise-oj0o.onrender.com/food/status) · [API docs](https://femwise-oj0o.onrender.com/docs) |
+| Render API | [Health check](https://femwise-api-oregon.onrender.com/health) · [Scanner status](https://femwise-api-oregon.onrender.com/food/status) · [API docs](https://femwise-api-oregon.onrender.com/docs) |
 | Render deployment | [Setup instructions](RENDER_SCANNER_SETUP.md) · [Render Blueprint](render.yaml) |
 | Local backend variables | [Environment template](backend/.env.example) |
 

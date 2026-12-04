@@ -35,16 +35,8 @@ class _GuideListScreenState extends State<GuideListScreen> {
       'assets/lists/insomnia_1.jpg',
       'assets/lists/insomnia_2.jpeg',
     ],
-    // Add other symptoms here with their dedicated image paths
-    // e.g.,
-    // 'fatigue': [
-    //   'assets/lists/fatigue_1.jpg',
-    //   'assets/lists/fatigue_2.jpg',
-    // ],
-    // 'cramps': [
-    //   'assets/lists/cramps_1.jpg',
-    //   'assets/lists/cramps_2.jpg',
-    // ],
+    'fatigue': ['assets/lists/stress_1.jpg'],
+    'cramps': ['assets/lists/insomnia_1.jpg'],
   };
 
   @override
@@ -166,7 +158,7 @@ class _GuideListScreenState extends State<GuideListScreen> {
                                   .isNotEmpty &&
                               index < currentSymptomImages.length
                           ? currentSymptomImages[index]
-                          : 'assets/lists/default_fallback.jpg'; // Make sure you have a default_fallback.jpg!
+                          : 'assets/front.png';
 
                       return Card(
                         margin: const EdgeInsets.only(bottom: 15.0),

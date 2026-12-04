@@ -11,12 +11,13 @@ void main() {
       '',
       'http://10.60.73.214:8002',
       'http://localhost:8002',
-      'https://femwise.onrender.com/'
+      'https://femwise.onrender.com/',
+      'https://femwise-oj0o.onrender.com/',
     ]) {
       FlutterSecureStorage.setMockInitialValues(
           {'custom_accounts_url': previous});
       await ApiConfig.initialize();
-      expect(ApiConfig.accounts, 'https://femwise-oj0o.onrender.com');
+      expect(ApiConfig.accounts, 'https://femwise-api-oregon.onrender.com');
     }
     expect(ApiConfig.foodAnalysisEnabled, isTrue);
     expect(ApiConfig.packagedFood, ApiConfig.accounts);

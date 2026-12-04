@@ -158,8 +158,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .nav { position: fixed; inset: 0 0 auto; z-index: 999; padding: 0 var(--page-padding); transition: transform 0.4s var(--smooth); }
 .navbar { display: flex; align-items: center; justify-content: space-between; height: var(--nav-h); max-width: 120em; margin: 0 auto; }
 .nav_logo { display: flex; align-items: center; gap: 0.6em; font-size: 1.75em; font-weight: 700; letter-spacing: -0.05em; }
-.nav_logo-mark { width: 1.4em; height: 1.4em; border-radius: 0.45em; background: var(--ink); display: grid; place-items: center; color: var(--pink); }
-.nav_logo-mark svg { width: 0.85em; height: 0.85em; }
+.nav_logo-mark { display: block; width: 1.4em; height: 1.4em; }
 .navbar_menu { position: absolute; left: 50%; transform: translateX(-50%); display: flex; gap: 0.5em; height: 3.5em; padding: 0.5em; border-radius: 1em; background: var(--white); box-shadow: 0 0.25em 1.5em rgba(61,46,82,0.06); }
 .pill { position: relative; display: grid; place-items: center; padding: 0 1em; border-radius: 0.625em; font-size: 1.125em; font-weight: 600; letter-spacing: -0.02em; overflow: clip; isolation: isolate; }
 .pill::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--pink); border-radius: inherit; transform: translateY(100%) rotate(-6deg); transform-origin: 100% 0; transition: transform 0.5s var(--smooth); }

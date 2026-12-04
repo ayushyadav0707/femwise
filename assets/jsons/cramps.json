@@ -1,0 +1,24 @@
+[
+  {
+    "title": "Rest and Unwind",
+    "goal": "Take a quiet moment in a position that feels comfortable.",
+    "steps": [
+      {
+        "step": 1,
+        "type": "breathing",
+        "title": "Get Comfortable",
+        "instructions": "Sit or lie down in a position that feels comfortable. Use a pillow or cushion for support if you like. Skip any position that feels uncomfortable.",
+        "duration_minutes": 1,
+        "image": "assets/pose_images_insomnia/relax.jpg"
+      },
+      {
+        "step": 2,
+        "type": "breathing",
+        "title": "Breathe at Your Own Pace",
+        "instructions": "Let your shoulders relax and continue breathing normally. Change positions or end the session whenever you need to.",
+        "duration_minutes": 2,
+        "image": "assets/pose_images_insomnia/relax.jpg"
+      }
+    ]
+  }
+]

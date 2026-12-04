@@ -107,11 +107,4 @@ From the repository root, you can point the Android emulator at that backend:
 flutter run --dart-define=ACCOUNT_API_URL=http://10.0.2.2:8002
 ```
 
-## Roadmap
-
-- [ ] Cycle estimates that learn from logged history
-- [ ] Barcode lookup for packaged foods
-- [ ] More guided self-care routines
-- [ ] Google Play release
-
 Maintained by Ayush.

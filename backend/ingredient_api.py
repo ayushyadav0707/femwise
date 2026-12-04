@@ -217,7 +217,11 @@ def review_label(text: str) -> LabelResult:
             reason = "ai_timeout"
         if stage == "Gemini" and status in (400, 403):
             try:
-                details = error.response.json()["error"].get("details", [])
+                provider_error = error.response.json()["error"]
+                if (provider_error.get("status") == "FAILED_PRECONDITION"
+                        and "location is not supported" in provider_error.get("message", "").casefold()):
+                    reason = "ai_region_unsupported"
+                details = provider_error.get("details", [])
                 known_reasons = {
                     "API_KEY_INVALID": "ai_key_rejected",
                     "API_KEY_EXPIRED": "ai_key_rejected",

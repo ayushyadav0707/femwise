@@ -75,10 +75,12 @@ To prepare the static site and attach both signed APKs, run the packaging script
 The script prints the versioned folder under `build/website/`. Serve that folder to preview the site with both APK links. Deploy the folder with Vercel's compressed upload mode.
 
 ```powershell
-npx vercel --prod --archive=split-tgz --cwd build/website/femwise-1.0.7
+npx vercel deploy --prod --archive=tgz --cwd build/website/femwise-1.0.7
 ```
 
 Use the folder printed by the script if the version changes. If Vercel asks you to link a project, select the existing `femwise-website` project in your account. The static website needs no API keys or database credentials.
+
+This project is deployed from the prepared folder because it contains the signed APKs alongside the website. A GitHub deployment from the repository root will return 404 because the homepage lives in `website/` and the generated deployment folder is excluded from Git.
 
 ## Backend and project links
 

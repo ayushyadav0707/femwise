@@ -60,4 +60,4 @@ $bytes = ($files.Keys | ForEach-Object { (Get-Item -LiteralPath (Join-Path $dest
 
 Write-Output "Vercel deployment folder: $destination"
 Write-Output "Total file size: $bytes bytes"
-Write-Output "Deploy with: npx vercel --prod --archive=split-tgz --cwd `"$destination`""
+Write-Output "Deploy with: npx vercel deploy --prod --archive=tgz --cwd `"$destination`""

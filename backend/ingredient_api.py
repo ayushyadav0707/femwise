@@ -215,7 +215,24 @@ def review_label(text: str) -> LabelResult:
         reason = reasons.get(status, "ai_provider_error")
         if isinstance(error, httpx.TimeoutException):
             reason = "ai_timeout"
-        logger.warning("Ingredient review failed at %s (%s, status=%s)", stage, type(error).__name__, status)
+        if stage == "Gemini" and status in (400, 403):
+            try:
+                details = error.response.json()["error"].get("details", [])
+                known_reasons = {
+                    "API_KEY_INVALID": "ai_key_rejected",
+                    "API_KEY_EXPIRED": "ai_key_rejected",
+                    "API_KEY_SERVICE_BLOCKED": "ai_access_denied",
+                    "API_KEY_IP_ADDRESS_BLOCKED": "ai_access_denied",
+                    "SERVICE_DISABLED": "ai_access_denied",
+                }
+                for detail in details:
+                    if detail.get("reason") in known_reasons:
+                        reason = known_reasons[detail["reason"]]
+                        break
+            except (ValueError, KeyError, AttributeError, TypeError):
+                pass
+        logger.warning("Ingredient review failed at %s (%s, status=%s, reason=%s)",
+                       stage, type(error).__name__, status, reason)
         raise HTTPException(
             503, "Ingredient analysis is temporarily unavailable. Please try again later.",
             headers={"X-FemWise-Error": reason, "X-FemWise-AI-Stage": stage.lower()},
